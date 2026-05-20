@@ -177,9 +177,60 @@ For technical designs or plans, prefer this structure:
 6. Operational notes, such as caching, deployment, rollback, or monitoring.
 7. Source/evidence inventory so reviewers can audit the analysis.
 8. Confidence and caveats.
+9. **Appendix — Original prompt** (always last). See "Appendix: Original Prompt".
 
 Adapt the section names to the user's domain. Do not keep route inventory or
 background-analysis sections unless they directly support the design.
+
+## Appendix: Original Prompt
+
+Always end the memo with an appendix section that records the prompt or
+instructions that initiated the design memo. Reviewers use it to see what
+steering the agent received without reading the chat transcript.
+
+- Place this section last, after sources, confidence, and caveats.
+- Use an eyebrow such as "Appendix" and a heading like "Original prompt".
+- Quote the user's instruction verbatim inside `<pre class="prompt-original">`
+  (or another preformatted block) so whitespace and line breaks are preserved.
+  Escape `&`, `<`, and `>` so the text renders literally.
+- If the design emerged from a multi-turn exchange, include the substantive
+  steering messages in chronological order — not every conversational aside,
+  but enough that a reviewer can reconstruct the brief. Label each block with
+  its turn (e.g., "Initial request", "Follow-up: scope clarification").
+- If the prompt referenced files, attachments, or pasted artifacts that the
+  agent treated as part of the brief, list them in a short sub-note.
+- Do not paraphrase, summarize, or "improve" the wording. Fidelity matters
+  more than polish here.
+- Give the section a stable id of `appendix-original-prompt` so it can be
+  deep-linked.
+
+## Deep Linking and Section Anchors
+
+Every slide must be addressable by URL so reviewers can share a link to a
+specific section.
+
+- Assign a stable `id` attribute to every `<main> > <section>`. Prefer an
+  author-supplied id; otherwise generate one in JavaScript by slugifying the
+  section's `h1`/`h2` (or its `.eyebrow` label) and de-duplicating collisions
+  by appending `-2`, `-3`, etc. Fall back to `section-N` if no text is
+  available. Slug rules: lowercase, ASCII letters/digits/hyphens, collapse
+  whitespace to single hyphens, trim leading/trailing hyphens, cap at ~60
+  characters.
+- As the active section changes — whether from scrolling, the section rail,
+  keyboard shortcuts, or programmatic navigation — update the URL hash to
+  `#<section-id>` using `history.replaceState(null, "", "#" + id)`. Use
+  `replaceState`, not `pushState`, so the browser Back button continues to
+  navigate between pages rather than between slides.
+- Only update the hash when the active section index actually changes; do not
+  thrash `history.replaceState` on every scroll tick.
+- On initial page load, if `window.location.hash` matches an existing section
+  id, scroll that section into view and mark it active. The browser's native
+  anchor jump handles the initial position; the script just needs to refresh
+  the active-section state afterwards.
+- Decode the hash with `decodeURIComponent` before lookup, and guard against
+  ids that do not exist (do not throw).
+- Hashes are user-visible. Keep slugs human-readable: prefer
+  `#decision-model` over `#section-3`.
 
 ## Presentation Components
 
@@ -666,6 +717,15 @@ contract intact when changing the visual design.
     .tok-function { color: var(--teal); font-weight: 700; }
     .tok-comment { color: var(--muted); font-style: italic; }
 
+    .prompt-original {
+      border-left-color: var(--ochre);
+      background: rgba(214, 199, 164, 0.28);
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1rem;
+      white-space: pre-wrap;
+    }
+
     .footer {
       margin-top: 2rem;
       color: var(--muted);
@@ -767,7 +827,7 @@ contract intact when changing the visual design.
   </aside>
 
   <main>
-    <section>
+    <section id="decision">
       <div class="slide">
         <div class="card">
           <header class="card-body">
@@ -809,7 +869,7 @@ contract intact when changing the visual design.
       </div>
     </section>
 
-    <section>
+    <section id="decision-model">
       <div class="slide">
         <div class="card">
           <div class="card-body">
@@ -841,7 +901,7 @@ contract intact when changing the visual design.
       </div>
     </section>
 
-    <section>
+    <section id="implementation">
       <div class="slide">
         <div class="card">
           <div class="card-body">
@@ -869,7 +929,7 @@ contract intact when changing the visual design.
       </div>
     </section>
 
-    <section>
+    <section id="validation">
       <div class="slide">
         <div class="card">
           <div class="card-body">
@@ -901,7 +961,7 @@ contract intact when changing the visual design.
       </div>
     </section>
 
-    <section>
+    <section id="operations">
       <div class="slide">
         <div class="card">
           <div class="card-body">
@@ -917,7 +977,7 @@ contract intact when changing the visual design.
       </div>
     </section>
 
-    <section>
+    <section id="sources-and-caveats">
       <div class="slide">
         <div class="card">
           <div class="card-body">
@@ -937,6 +997,22 @@ contract intact when changing the visual design.
               Sources reviewed: <code>path/to/file</code>, <code>path/to/test</code>,
               and <code>relevant documentation</code>.
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="appendix-original-prompt">
+      <div class="slide">
+        <div class="card">
+          <div class="card-body">
+            <div class="eyebrow">Appendix</div>
+            <h2>Original prompt</h2>
+            <p class="lead">
+              Verbatim record of the instructions that initiated this memo, so
+              reviewers can see the steering the agent received.
+            </p>
+            <pre class="prompt-original">Paste the user's original prompt here, with whitespace and line breaks preserved. Escape &amp;, &lt;, and &gt; so the text renders literally. For multi-turn briefs, include each substantive steering message in order, labeled by turn.</pre>
           </div>
         </div>
       </div>
@@ -992,6 +1068,7 @@ contract intact when changing the visual design.
       var chapterRule = document.querySelector(".chapter-indicator__rule span");
       var dots = [];
       var activeIndex = 0;
+      var lastHashIndex = -1;
       var prefersReducedMotion = window.matchMedia &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -1014,6 +1091,72 @@ contract intact when changing the visual design.
         if (label && heading) return label.textContent + ": " + heading.textContent;
         if (heading) return heading.textContent;
         return "Section " + String(index + 1);
+      }
+
+      function slugify(text) {
+        return String(text)
+          .toLowerCase()
+          .replace(/[^a-z0-9\s-]/g, "")
+          .replace(/\s+/g, "-")
+          .replace(/-+/g, "-")
+          .replace(/^-|-$/g, "")
+          .slice(0, 60);
+      }
+
+      function assignSectionIds() {
+        var used = {};
+        for (var i = 0; i < sections.length; i += 1) {
+          if (sections[i].id) {
+            used[sections[i].id] = true;
+          }
+        }
+        for (var j = 0; j < sections.length; j += 1) {
+          if (sections[j].id) continue;
+          var heading = sections[j].querySelector("h1, h2");
+          var label = sections[j].querySelector(".eyebrow");
+          var source = (heading && heading.textContent) ||
+            (label && label.textContent) ||
+            ("section-" + (j + 1));
+          var base = slugify(source) || ("section-" + (j + 1));
+          var candidate = base;
+          var n = 2;
+          while (used[candidate]) {
+            candidate = base + "-" + n;
+            n += 1;
+          }
+          sections[j].id = candidate;
+          used[candidate] = true;
+        }
+      }
+
+      function updateHashForIndex(index) {
+        if (index === lastHashIndex) return;
+        var section = sections[index];
+        if (!section || !section.id) return;
+        var newHash = "#" + section.id;
+        if (window.location.hash !== newHash) {
+          if (history && typeof history.replaceState === "function") {
+            history.replaceState(null, "", newHash);
+          } else {
+            window.location.hash = newHash;
+          }
+        }
+        lastHashIndex = index;
+      }
+
+      function indexFromHash() {
+        if (!window.location.hash) return -1;
+        var id;
+        try {
+          id = decodeURIComponent(window.location.hash.slice(1));
+        } catch (err) {
+          return -1;
+        }
+        if (!id) return -1;
+        for (var i = 0; i < sections.length; i += 1) {
+          if (sections[i].id === id) return i;
+        }
+        return -1;
       }
 
       function scrollToSection(index) {
@@ -1094,6 +1237,8 @@ contract intact when changing the visual design.
             chapterLabel.textContent = "Section " + String(activeIndex + 1);
           }
         }
+
+        updateHashForIndex(activeIndex);
       }
 
       function updateStoryState() {
@@ -1155,7 +1300,14 @@ contract intact when changing the visual design.
         }
       }
 
+      assignSectionIds();
       buildRail();
+
+      var initialIndex = indexFromHash();
+      if (initialIndex >= 0) {
+        scrollToSection(initialIndex);
+      }
+
       updateStoryState();
       window.addEventListener("scroll", updateStoryState, { passive: true });
       window.addEventListener("resize", updateStoryState);
