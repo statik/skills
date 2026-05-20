@@ -490,6 +490,15 @@
         }
       }
 
+      .prompt-original {
+        border-left-color: var(--ochre);
+        background: rgba(214, 199, 164, 0.28);
+        color: var(--ink);
+        font-family: Georgia, "Times New Roman", Times, serif;
+        font-size: 1rem;
+        white-space: pre-wrap;
+      }
+
       @media print {
         .progress-bar,
         .story-rail,
@@ -547,7 +556,7 @@
     </aside>
 
     <main>
-      <section>
+      <section id="design-thesis">
         <div class="slide">
           <div class="card">
             <header class="card-body">
@@ -594,7 +603,7 @@
         </div>
       </section>
 
-      <section>
+      <section id="branch-integration">
         <div class="slide">
           <div class="card">
             <div class="card-body">
@@ -651,7 +660,7 @@
         </div>
       </section>
 
-      <section>
+      <section id="template-behavior">
         <div class="slide">
           <div class="card">
             <div class="card-body">
@@ -684,7 +693,7 @@
         </div>
       </section>
 
-      <section>
+      <section id="design-decisions">
         <div class="slide">
           <div class="card">
             <div class="card-body">
@@ -717,7 +726,7 @@
         </div>
       </section>
 
-      <section>
+      <section id="skill-structure">
         <div class="slide">
           <div class="card">
             <div class="card-body">
@@ -764,7 +773,7 @@
         </div>
       </section>
 
-      <section>
+      <section id="accessibility">
         <div class="slide">
           <div class="card">
             <div class="card-body">
@@ -809,7 +818,7 @@
         </div>
       </section>
 
-      <section>
+      <section id="scope-boundaries">
         <div class="slide">
           <div class="card">
             <div class="card-body">
@@ -842,7 +851,7 @@
         </div>
       </section>
 
-      <section>
+      <section id="confidence-and-caveats">
         <div class="slide">
           <div class="card">
             <div class="card-body">
@@ -876,6 +885,30 @@
           </div>
         </div>
       </section>
+
+      <section id="appendix-original-prompt">
+        <div class="slide">
+          <div class="card">
+            <div class="card-body">
+              <div class="eyebrow">Appendix</div>
+              <h2>Original prompt</h2>
+              <p class="lead">
+                Verbatim record of the instructions that drove this regeneration,
+                so reviewers can see what steering the agent received.
+              </p>
+              <div class="callout">
+                The initial creation of this memo predates the appendix
+                requirement; the prompt below is the regeneration brief used to
+                exercise the new appendix and deep-linking features.
+              </div>
+              <p><strong>Turn 1 — Skill change request:</strong></p>
+              <pre class="prompt-original">I want to kick off some design changes, uh, to the design memo skill. Um, the first change I'd like to have is I want a design memo to always include at the end, um, sort of an appendix slide that includes the original prompt or instructions that kicked off the creation of the design memo. That way somebody who's reviewing the design memo can see what steering was given to the agent when creating the design. The second change I want is I wanna always add, um, HTML anchors to each of the the, um, slide pages so that, uh, or the... or each of the slides within a page. our presentation. And always update the address in the URL bar or the the URL in the address bar so that it includes the the anchor link to the current, uh, slide. As we navigate throughout the presentation, whether it's by scrolling or by keyboard shortcut, and that way it's very easy for somebody to share a deep link directly to a given slide within the presentation. So those are the two changes I wanna make.</pre>
+              <p><strong>Turn 2 — Regeneration directive:</strong></p>
+              <pre class="prompt-original">yes, regenerate as a test</pre>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <script>
@@ -889,6 +922,7 @@
         var chapterRule = document.querySelector(".chapter-indicator__rule span");
         var dots = [];
         var activeIndex = 0;
+        var lastHashIndex = -1;
         var prefersReducedMotion = window.matchMedia &&
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -898,6 +932,72 @@
           if (label && heading) return label.textContent + ": " + heading.textContent;
           if (heading) return heading.textContent;
           return "Section " + String(index + 1);
+        }
+
+        function slugify(text) {
+          return String(text)
+            .toLowerCase()
+            .replace(/[^a-z0-9\s-]/g, "")
+            .replace(/\s+/g, "-")
+            .replace(/-+/g, "-")
+            .replace(/^-|-$/g, "")
+            .slice(0, 60);
+        }
+
+        function assignSectionIds() {
+          var used = {};
+          for (var i = 0; i < sections.length; i += 1) {
+            if (sections[i].id) {
+              used[sections[i].id] = true;
+            }
+          }
+          for (var j = 0; j < sections.length; j += 1) {
+            if (sections[j].id) continue;
+            var heading = sections[j].querySelector("h1, h2");
+            var label = sections[j].querySelector(".eyebrow");
+            var source = (heading && heading.textContent) ||
+              (label && label.textContent) ||
+              ("section-" + (j + 1));
+            var base = slugify(source) || ("section-" + (j + 1));
+            var candidate = base;
+            var n = 2;
+            while (used[candidate]) {
+              candidate = base + "-" + n;
+              n += 1;
+            }
+            sections[j].id = candidate;
+            used[candidate] = true;
+          }
+        }
+
+        function updateHashForIndex(index) {
+          if (index === lastHashIndex) return;
+          var section = sections[index];
+          if (!section || !section.id) return;
+          var newHash = "#" + section.id;
+          if (window.location.hash !== newHash) {
+            if (history && typeof history.replaceState === "function") {
+              history.replaceState(null, "", newHash);
+            } else {
+              window.location.hash = newHash;
+            }
+          }
+          lastHashIndex = index;
+        }
+
+        function indexFromHash() {
+          if (!window.location.hash) return -1;
+          var id;
+          try {
+            id = decodeURIComponent(window.location.hash.slice(1));
+          } catch (err) {
+            return -1;
+          }
+          if (!id) return -1;
+          for (var i = 0; i < sections.length; i += 1) {
+            if (sections[i].id === id) return i;
+          }
+          return -1;
         }
 
         function twoDigit(value) {
@@ -987,6 +1087,8 @@
             var label = sections[activeIndex].querySelector(".eyebrow");
             chapterLabel.textContent = label ? label.textContent : "Section " + String(activeIndex + 1);
           }
+
+          updateHashForIndex(activeIndex);
         }
 
         function updateStoryState() {
@@ -1048,7 +1150,14 @@
           }
         }
 
+        assignSectionIds();
         buildRail();
+
+        var initialIndex = indexFromHash();
+        if (initialIndex >= 0) {
+          scrollToSection(initialIndex);
+        }
+
         updateStoryState();
         window.addEventListener("scroll", updateStoryState, { passive: true });
         window.addEventListener("resize", updateStoryState);
