@@ -198,6 +198,9 @@ def chapter_indicator_live(html: str) -> ScoreResult:
     return ScoreResult(True, "chapter indicator live region")
 
 
+CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
 def keyboard_shortcuts(html: str) -> ScoreResult:
     js = _all_inline_js(_parse(html))
     missing = [k for k in REQUIRED_NAMED_KEYS if k not in js]
@@ -205,8 +208,8 @@ def keyboard_shortcuts(html: str) -> ScoreResult:
         return ScoreResult(False, f"missing key handlers: {missing}")
     if not re.search(r'={2,3}\s*["\']\s["\']', js):
         return ScoreResult(False, "no Space key handler")
-    if not re.search(r"\[1-9\]", js):
-        return ScoreResult(False, "no number-key (1-9) handler")
+    if CROCKFORD_ALPHABET not in js:
+        return ScoreResult(False, "no Crockford Base32 alphabet for jump shortcuts")
     return ScoreResult(True, "all key handlers present")
 
 

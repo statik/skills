@@ -125,19 +125,33 @@ captions). Never use it for essential content — use `--ink` instead.
 Add lightweight scrollytelling affordances:
 
 - A fixed top progress bar showing scroll progress.
-- A right-side section rail with dots for each section.
-- Hover labels for the dots.
-- A sticky or fixed chapter indicator with the current section number and label.
-- Active-section transitions, such as subtle opacity, lift, or scale changes.
+- A fixed right-side section rail that acts as a persistent, floating table
+  of contents. Each entry shows a single-key shortcut lozenge (left-aligned
+  within the row, so the key is the first thing the eye lands on) and the
+  section label, so a keyboard user can always see the full sequence of
+  topics and the key that jumps to each one. The current section's entry is
+  visually prominent and transitions smoothly as the active section changes;
+  inactive entries remain fully readable, not just dots.
+- A sticky or fixed chapter indicator with the current section number and
+  label, positioned so it does not collide with the rail.
+- Active-section transitions on both the rail entry and the slide content,
+  such as subtle opacity, lift, or scale changes.
 - Keep all interaction implemented with small vanilla JavaScript.
 - Hide progress UI in print and simplify it on small screens.
 - Prefer `scroll-snap-type: y proximity` over mandatory snapping so long tables and
   code listings remain easy to read. Disable snapping on small screens and for
   users who prefer reduced motion.
 - Add presentation-style keyboard shortcuts: `ArrowRight`, `ArrowDown`,
-  `PageDown`, and `Space` advance; `ArrowLeft`, `ArrowUp`, and `PageUp` go back;
-  `Home` and `End` jump to the first and last sections; number keys `1` through
-  `9` jump directly to sections 1 through 9.
+  `PageDown`, and `Space` advance; `ArrowLeft`, `ArrowUp`, and `PageUp` go
+  back; `Home` and `End` jump to the first and last sections. Each section
+  also has a single-key jump shortcut drawn from Crockford's Base32 alphabet
+  (`0123456789ABCDEFGHJKMNPQRSTVWXYZ` — digits 0–9 followed by A–Z excluding
+  I, L, O, and U). Section 1 maps to `0`, section 2 to `1`, and so on, giving
+  up to 32 sections unique single-key shortcuts. Display this character on
+  each rail entry's lozenge so the shortcut is always visible. Accept
+  Crockford's standard aliases when matching key input: treat `I` and `L` as
+  `1`, and `O` as `0`, so visually similar inputs still work. Match keys
+  case-insensitively.
 
 ## Accessibility
 
@@ -152,7 +166,10 @@ Add lightweight scrollytelling affordances:
   `aria-valuemin="0"`, and `aria-valuemax="100"`.
 - Use `aria-current="step"` on the active section dot.
 - Remove `aria-current` from inactive dots rather than setting it to `"false"`.
-- Add `aria-keyshortcuts` to rail dots for the first nine number-key shortcuts.
+- Add `aria-keyshortcuts` to each rail entry, set to the Crockford Base32
+  character assigned to that section. Reflect the same character as the
+  visible content of the entry's lozenge so sighted and screen-reader users
+  see the same shortcut.
 - The sticky chapter indicator should use `aria-live="polite"` so screen readers
   announce section changes.
 - Ensure all content is reachable without JavaScript: all content remains visible
@@ -318,6 +335,14 @@ contract intact when changing the visual design.
       --line: #9aa39d;
       --code: #111819;
       --code-bg: #bdc8c3;
+      /* Rail geometry: the slide content reserves room for 90% of the rail
+         so the table of contents overlaps the slide by at most 10% of its
+         width. */
+      --rail-gutter: clamp(0.8rem, 2vw, 1.8rem);
+      --rail-width: min(18rem, 28vw);
+      /* Reserve room for 90% of the rail's width on the side it sits on, so
+         the table of contents overlaps the slide by ~10% of its width. */
+      --rail-reserve: calc(var(--rail-gutter) + var(--rail-width) * 0.9);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -354,60 +379,96 @@ contract intact when changing the visual design.
       position: fixed;
       z-index: 15;
       top: 50%;
-      right: clamp(0.8rem, 2vw, 1.8rem);
+      right: var(--rail-gutter);
       display: grid;
-      gap: 0.8rem;
+      gap: 0.3rem;
+      width: var(--rail-width);
+      max-height: min(82vh, 38rem);
+      overflow-y: auto;
+      padding: 0.55rem;
+      border: 1px solid rgba(154, 163, 157, 0.55);
+      background: rgba(230, 230, 223, 0.82);
+      box-shadow: 0 10px 28px rgba(23, 28, 29, 0.12);
+      backdrop-filter: blur(8px);
       transform: translateY(-50%);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
     .story-dot {
-      position: relative;
-      width: 0.78rem;
-      height: 0.78rem;
-      border: 1px solid var(--ink);
-      border-radius: 999px;
-      background: var(--panel);
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 0.6rem;
+      width: 100%;
+      padding: 0.32rem 0.55rem 0.32rem 0.32rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
       cursor: pointer;
-      opacity: 0.72;
-      transition: background 180ms ease, opacity 180ms ease, transform 180ms ease;
+      font: inherit;
+      font-size: 0.8rem;
+      text-align: left;
+      opacity: 0.78;
+      transition:
+        background 220ms ease,
+        border-color 220ms ease,
+        color 220ms ease,
+        opacity 220ms ease,
+        transform 220ms ease;
+    }
+
+    .story-dot:hover {
+      color: var(--ink);
+      opacity: 1;
     }
 
     .story-dot:focus-visible {
       outline: 2px solid var(--teal);
-      outline-offset: 4px;
+      outline-offset: 3px;
     }
 
-    .story-dot::after {
-      position: absolute;
-      top: 50%;
-      right: 1.15rem;
-      width: max-content;
-      max-width: 14rem;
-      padding: 0.22rem 0.5rem;
-      border: 1px solid var(--line);
-      background: rgba(230, 230, 223, 0.95);
+    .story-dot__key {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.55rem;
+      height: 1.55rem;
+      padding: 0 0.35rem;
+      border: 1px solid var(--ink);
+      border-radius: 0.55rem;
+      background: var(--panel);
       color: var(--ink);
-      content: attr(aria-label);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-size: 0.72rem;
-      letter-spacing: 0.04em;
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(-50%) translateX(0.3rem);
-      transition: opacity 160ms ease, transform 160ms ease;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.82rem;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      transition: background 220ms ease, color 220ms ease, border-color 220ms ease;
     }
 
-    .story-dot:hover::after,
-    .story-dot:focus-visible::after,
-    .story-dot.is-active::after {
-      opacity: 1;
-      transform: translateY(-50%) translateX(0);
+    .story-dot__label {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      letter-spacing: 0.04em;
     }
 
     .story-dot.is-active {
-      background: var(--olive);
+      color: var(--ink);
       opacity: 1;
-      transform: scale(1.35);
+      background: rgba(214, 199, 164, 0.45);
+      border-color: rgba(154, 122, 85, 0.7);
+      transform: translateX(-0.25rem);
+    }
+
+    .story-dot.is-active .story-dot__key {
+      background: var(--olive);
+      border-color: var(--olive);
+      color: var(--panel);
+    }
+
+    .story-dot.is-active .story-dot__label {
+      font-weight: 700;
     }
 
     .chapter-indicator {
@@ -466,6 +527,14 @@ contract intact when changing the visual design.
       padding: 4.5rem clamp(1.25rem, 5vw, 6rem);
       place-items: center;
       scroll-snap-align: start;
+    }
+
+    /* When the rail is on screen, reserve room for it so the table of
+       contents only overhangs the slide by ~10% of its width. */
+    @media (min-width: 821px) {
+      .js section {
+        padding-right: var(--rail-reserve);
+      }
     }
 
     .slide {
@@ -751,6 +820,10 @@ contract intact when changing the visual design.
         min-height: auto;
         break-inside: avoid;
         page-break-after: always;
+      }
+
+      .js section {
+        padding-right: clamp(1.25rem, 5vw, 6rem);
       }
 
       .card {
@@ -1072,6 +1145,28 @@ contract intact when changing the visual design.
       var prefersReducedMotion = window.matchMedia &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+      // Crockford Base32: digits 0-9 then A-Z excluding I, L, O, U. Provides
+      // up to 32 unique single-key shortcuts that avoid visually ambiguous
+      // glyphs.
+      var crockfordAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+      function shortcutKeyFor(index) {
+        return index < crockfordAlphabet.length
+          ? crockfordAlphabet.charAt(index)
+          : "";
+      }
+
+      function indexForShortcut(rawKey) {
+        if (!rawKey || rawKey.length !== 1) return -1;
+        var key = rawKey.toUpperCase();
+        // Crockford aliases: I and L decode as 1, O decodes as 0.
+        if (key === "I" || key === "L") key = "1";
+        else if (key === "O") key = "0";
+        var idx = crockfordAlphabet.indexOf(key);
+        if (idx < 0 || idx >= sections.length) return -1;
+        return idx;
+      }
+
       function twoDigit(value) {
         return value < 10 ? "0" + value : String(value);
       }
@@ -1090,6 +1185,14 @@ contract intact when changing the visual design.
         var heading = section.querySelector("h1, h2");
         if (label && heading) return label.textContent + ": " + heading.textContent;
         if (heading) return heading.textContent;
+        return "Section " + String(index + 1);
+      }
+
+      function railLabel(section, index) {
+        var label = section.querySelector(".eyebrow");
+        if (label && label.textContent.trim()) return label.textContent.trim();
+        var heading = section.querySelector("h1, h2");
+        if (heading && heading.textContent.trim()) return heading.textContent.trim();
         return "Section " + String(index + 1);
       }
 
@@ -1179,10 +1282,24 @@ contract intact when changing the visual design.
           dot.className = "story-dot";
           dot.type = "button";
           dot.setAttribute("aria-label", sectionTitle(sections[index], index));
-          if (index < 9) {
-            dot.setAttribute("aria-keyshortcuts", String(index + 1));
-          }
           dot.dataset.index = String(index);
+
+          var keyChar = shortcutKeyFor(index);
+          var keyEl = document.createElement("span");
+          keyEl.className = "story-dot__key";
+          keyEl.setAttribute("aria-hidden", "true");
+          keyEl.textContent = keyChar || String(index + 1);
+          if (keyChar) {
+            dot.setAttribute("aria-keyshortcuts", keyChar);
+          }
+
+          var labelEl = document.createElement("span");
+          labelEl.className = "story-dot__label";
+          labelEl.textContent = railLabel(sections[index], index);
+
+          dot.appendChild(keyEl);
+          dot.appendChild(labelEl);
+
           dot.addEventListener("click", function () {
             scrollToSection(Number(this.dataset.index));
           });
@@ -1262,13 +1379,13 @@ contract intact when changing the visual design.
           return;
         }
 
-        if (/^[1-9]$/.test(event.key)) {
-          var sectionIndex = Number(event.key) - 1;
-          if (sectionIndex < sections.length) {
+        if (event.key && event.key.length === 1) {
+          var sectionIndex = indexForShortcut(event.key);
+          if (sectionIndex >= 0) {
             event.preventDefault();
             scrollToSection(sectionIndex);
+            return;
           }
-          return;
         }
 
         if (event.key === "ArrowRight" ||
