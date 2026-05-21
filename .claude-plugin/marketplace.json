@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "A collection of skills that extend Claude's capabilities for specialized tasks",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "plugins": [
     {
       "name": "dns-troubleshooter",
       "source": "./",
       "description": "Diagnose and troubleshoot DNS issues including delegation verification, record conflicts, authoritative vs local DNS comparison, and SPF validation",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "license": "MIT",
       "keywords": ["dns", "networking", "troubleshooting", "spf", "email"],
       "repository": "https://github.com/statik/skills"
@@ -22,7 +22,7 @@
       "name": "design-memo",
       "source": "./",
       "description": "Produce polished, self-contained HTML design memos with Tufte-inspired editorial layout and scrollytelling interaction for any plan, design, or architecture proposal",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "license": "MIT",
       "keywords": ["design", "architecture", "plan", "presentation", "html", "tufte", "scrollytelling"],
       "repository": "https://github.com/statik/skills"
