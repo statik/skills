@@ -137,7 +137,9 @@ Add lightweight scrollytelling affordances:
 - Active-section transitions on both the rail entry and the slide content,
   such as subtle opacity, lift, or scale changes.
 - Keep all interaction implemented with small vanilla JavaScript.
-- Hide progress UI in print and simplify it on small screens.
+- Hide progress UI in print and simplify it on small screens. In print, stamp
+  each section's Crockford shortcut character as a lozenge in the bottom-right
+  of its page so a printed copy stays keyboard-addressable.
 - Prefer `scroll-snap-type: y proximity` over mandatory snapping so long tables and
   code listings remain easy to read. Disable snapping on small screens and for
   users who prefer reduced motion.
@@ -802,6 +804,11 @@ contract intact when changing the visual design.
     }
 
     @media print {
+      @page {
+        size: letter;
+        margin: 0;
+      }
+
       .progress-bar,
       .story-rail,
       .chapter-indicator {
@@ -809,29 +816,170 @@ contract intact when changing the visual design.
       }
 
       body {
-        background: #fff;
+        margin: 0;
+        /* Horizontal padding only — vertical headroom lives on each section
+           so the top inset repeats on every page, not just the first. */
+        padding: 0 0.7in;
+        background: var(--paper);
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      /* Fixed-position pseudo-element repeats per page in Chrome/Safari
+         print engines, giving the gradient a true full-bleed background
+         across every page. */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background:
+          radial-gradient(circle at 14% 0%, rgba(214, 199, 164, 0.5), transparent 28rem),
+          radial-gradient(circle at 86% 8%, rgba(95, 127, 134, 0.28), transparent 30rem),
+          linear-gradient(135deg, #dce0dc, var(--paper) 52%, var(--paper-deep));
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
 
       main {
         scroll-snap-type: none;
       }
 
-      section {
-        min-height: auto;
+      /* One section per page keeps the slide-deck rhythm in print while
+         dropping the card frame so the content reads as editorial copy.
+         min-height: 100vh stretches each section to fill its page so the
+         per-page slide-ID lozenge can anchor to a real bottom-right corner.
+         position: relative makes the section the positioning context for
+         that absolute lozenge. */
+      section,
+      .js section {
+        display: block;
+        position: relative;
+        min-height: 100vh;
+        padding: 0.6in 0 0.4in;
+        scroll-snap-align: none;
         break-inside: avoid;
+        break-after: page;
         page-break-after: always;
       }
 
-      .js section {
-        padding-right: clamp(1.25rem, 5vw, 6rem);
+      main > section:last-of-type {
+        break-after: auto;
+        page-break-after: auto;
       }
 
-      .card {
+      .slide {
+        width: 100%;
+      }
+
+      /* Dissolve the card frame so content reads as continuous editorial
+         copy, not a photo glued to a page. */
+      .card,
+      .js section .card,
+      .js section.is-active .card,
+      .js section:not(.is-active) .card {
+        border: 0;
+        background: transparent;
         box-shadow: none;
+        opacity: 1;
+        transform: none;
+      }
+
+      .card-body {
+        display: block;
+        padding: 0;
+      }
+
+      h1 {
+        max-width: none;
+        font-size: 2.6rem;
+      }
+
+      h2 {
+        max-width: none;
+        font-size: 1.9rem;
+      }
+
+      h1, h2, h3 {
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      p, li {
+        orphans: 3;
+        widows: 3;
+      }
+
+      table,
+      pre,
+      .source,
+      .callout,
+      .footer {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      /* Tables print full-width with wrapped cells, not as a scroll
+         container. */
+      table {
+        display: table;
+        overflow: visible;
+        white-space: normal;
+      }
+
+      th, td {
+        white-space: normal;
+      }
+
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .grid-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .callout {
+        grid-column: 1;
+      }
+
+      /* Print-only slide-ID lozenge: section's Crockford shortcut character
+         pinned to the bottom-right of its page so a printed copy stays
+         keyboard-addressable. position: absolute relative to the section,
+         which is sized to fill the page via min-height: 100vh above. */
+      section[data-shortcut-key]::after {
+        content: attr(data-shortcut-key);
+        position: absolute;
+        right: 0;
+        bottom: 0.35in;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.4rem;
+        padding: 0.2rem 0.5rem;
+        /* Quiet page-mark styling: hairline border, no fill, muted ink.
+           Avoids the white-panel pop that read as floating card chrome on
+           top of the page gradient. */
+        border: 1px solid rgba(23, 28, 29, 0.32);
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--muted);
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 0.78rem;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.02em;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
     }
 
-    @media (max-width: 820px) {
+    @media screen and (max-width: 820px) {
       .story-rail,
       .chapter-indicator {
         display: none;
@@ -1291,6 +1439,9 @@ contract intact when changing the visual design.
           keyEl.textContent = keyChar || String(index + 1);
           if (keyChar) {
             dot.setAttribute("aria-keyshortcuts", keyChar);
+            // Mirror the shortcut onto the section so a print-only ::after
+            // can stamp it in the bottom-right of each page.
+            sections[index].dataset.shortcutKey = keyChar;
           }
 
           var labelEl = document.createElement("span");
