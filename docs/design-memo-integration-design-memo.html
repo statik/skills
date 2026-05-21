@@ -24,6 +24,12 @@
         --line: #9aa39d;
         --code: #111819;
         --code-bg: #bdc8c3;
+        /* Rail geometry: the slide content reserves room for 90% of the rail
+           so the table of contents overlaps the slide by at most 10% of its
+           width. */
+        --rail-gutter: clamp(0.8rem, 2vw, 1.8rem);
+        --rail-width: min(18rem, 28vw);
+        --rail-reserve: calc(var(--rail-gutter) + var(--rail-width) * 0.9);
       }
 
       *,
@@ -65,68 +71,102 @@
         position: fixed;
         z-index: 15;
         top: 50%;
-        right: clamp(0.8rem, 2vw, 1.8rem);
+        right: var(--rail-gutter);
         display: grid;
-        gap: 0.8rem;
+        gap: 0.3rem;
+        width: var(--rail-width);
+        max-height: min(82vh, 38rem);
+        overflow-y: auto;
+        padding: 0.55rem;
+        border: 1px solid rgba(154, 163, 157, 0.55);
+        background: rgba(230, 230, 223, 0.82);
+        box-shadow: 0 10px 28px rgba(23, 28, 29, 0.12);
+        backdrop-filter: blur(8px);
         transform: translateY(-50%);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
       }
 
       .story-dot {
-        position: relative;
-        width: 0.78rem;
-        height: 0.78rem;
-        padding: 0;
-        border: 1px solid var(--ink);
-        border-radius: 999px;
-        background: var(--panel);
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0.6rem;
+        width: 100%;
+        padding: 0.32rem 0.55rem 0.32rem 0.32rem;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
         cursor: pointer;
-        opacity: 0.72;
+        font: inherit;
+        font-size: 0.8rem;
+        text-align: left;
+        opacity: 0.78;
         transition:
-          background 180ms ease,
-          transform 180ms ease,
-          opacity 180ms ease;
+          background 220ms ease,
+          border-color 220ms ease,
+          color 220ms ease,
+          opacity 220ms ease,
+          transform 220ms ease;
+      }
+
+      .story-dot:hover {
+        color: var(--ink);
+        opacity: 1;
       }
 
       .story-dot:focus-visible {
         outline: 2px solid var(--teal);
-        outline-offset: 4px;
+        outline-offset: 3px;
       }
 
-      .story-dot::after {
-        position: absolute;
-        top: 50%;
-        right: 1.15rem;
-        width: max-content;
-        max-width: 14rem;
-        padding: 0.22rem 0.5rem;
-        border: 1px solid var(--line);
-        background: rgba(230, 230, 223, 0.95);
+      .story-dot__key {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.55rem;
+        height: 1.55rem;
+        padding: 0 0.35rem;
+        border: 1px solid var(--ink);
+        border-radius: 0.55rem;
+        background: var(--panel);
         color: var(--ink);
-        content: attr(aria-label);
         font-family:
-          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-          "Segoe UI", sans-serif;
-        font-size: 0.72rem;
-        letter-spacing: 0.04em;
-        opacity: 0;
-        pointer-events: none;
-        transform: translateY(-50%) translateX(0.3rem);
+          "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 0.82rem;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.02em;
         transition:
-          opacity 160ms ease,
-          transform 160ms ease;
+          background 220ms ease,
+          color 220ms ease,
+          border-color 220ms ease;
       }
 
-      .story-dot:hover::after,
-      .story-dot:focus-visible::after,
-      .story-dot.is-active::after {
-        opacity: 1;
-        transform: translateY(-50%) translateX(0);
+      .story-dot__label {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        letter-spacing: 0.04em;
       }
 
       .story-dot.is-active {
-        background: var(--olive);
+        color: var(--ink);
         opacity: 1;
-        transform: scale(1.35);
+        background: rgba(214, 199, 164, 0.45);
+        border-color: rgba(154, 122, 85, 0.7);
+        transform: translateX(-0.25rem);
+      }
+
+      .story-dot.is-active .story-dot__key {
+        background: var(--olive);
+        border-color: var(--olive);
+        color: var(--panel);
+      }
+
+      .story-dot.is-active .story-dot__label {
+        font-weight: 700;
       }
 
       .chapter-indicator {
@@ -187,6 +227,14 @@
         padding: 4.5rem clamp(1.25rem, 5vw, 6rem);
         place-items: center;
         scroll-snap-align: start;
+      }
+
+      /* When the rail is on screen, reserve room for it so the table of
+         contents only overhangs the slide by ~10% of its width. */
+      @media (min-width: 821px) {
+        .js section {
+          padding-right: var(--rail-reserve);
+        }
       }
 
       .slide {
@@ -520,6 +568,10 @@
           page-break-after: always;
         }
 
+        .js section {
+          padding-right: clamp(1.25rem, 5vw, 6rem);
+        }
+
         .card {
           box-shadow: none;
         }
@@ -672,16 +724,24 @@
                   <span>Fixed at the top and exposed as a named ARIA progressbar.</span>
                 </div>
                 <div class="source">
-                  <strong>Section rail</strong>
-                  <span>Keyboard-focusable dots are generated from each section and show hover/focus labels.</span>
+                  <strong>Floating table of contents</strong>
+                  <span>Fixed right-side rail. Every section is always visible as a row showing its single-key Crockford Base32 shortcut in a left-aligned lozenge and its label.</span>
+                </div>
+                <div class="source">
+                  <strong>Active entry</strong>
+                  <span>The current section's rail entry brightens, shifts left toward the slide, and inverts its lozenge color; the change animates as the reader scrolls or jumps.</span>
                 </div>
                 <div class="source">
                   <strong>Chapter indicator</strong>
-                  <span>Fixed bottom-left, updates the section number and eyebrow label as the reader scrolls.</span>
+                  <span>Fixed bottom-left, updates the section number and eyebrow label as the reader scrolls; backs up the rail on screens that crowd it.</span>
                 </div>
                 <div class="source">
                   <strong>Active cards</strong>
                   <span>Cards lift and brighten as they become active; no-JS readers still get fully readable content.</span>
+                </div>
+                <div class="source">
+                  <strong>Crockford keys</strong>
+                  <span>Sections map to <code>0123456789ABCDEFGHJKMNPQRSTVWXYZ</code> — digits then A–Z minus I, L, O, U — giving up to 32 sections unique, unambiguous single-key shortcuts.</span>
                 </div>
               </div>
               <div class="callout">
@@ -793,11 +853,11 @@
                   </tr>
                   <tr>
                     <td>Keyboard navigation</td>
-                    <td>Rail dots are real <code>&lt;button&gt;</code> elements with visible focus rings and section number shortcuts.</td>
+                    <td>Rail entries are real <code>&lt;button&gt;</code> elements with visible focus rings; each carries an <code>aria-keyshortcuts</code> reflecting its Crockford Base32 character so sighted and screen-reader users see the same key.</td>
                   </tr>
                   <tr>
                     <td>Presentation shortcuts</td>
-                    <td><code>ArrowRight</code>, <code>ArrowDown</code>, <code>PageDown</code>, and <code>Space</code> advance; <code>ArrowLeft</code>, <code>ArrowUp</code>, and <code>PageUp</code> go back; <code>1</code>-<code>9</code> jump to sections.</td>
+                    <td><code>ArrowRight</code>, <code>ArrowDown</code>, <code>PageDown</code>, and <code>Space</code> advance; <code>ArrowLeft</code>, <code>ArrowUp</code>, and <code>PageUp</code> go back; <code>0</code>–<code>9</code> and Crockford letters jump to sections. <code>I</code>/<code>L</code> alias to <code>1</code> and <code>O</code> aliases to <code>0</code>.</td>
                   </tr>
                   <tr>
                     <td>Current section</td>
@@ -905,6 +965,10 @@
               <pre class="prompt-original">I want to kick off some design changes, uh, to the design memo skill. Um, the first change I'd like to have is I want a design memo to always include at the end, um, sort of an appendix slide that includes the original prompt or instructions that kicked off the creation of the design memo. That way somebody who's reviewing the design memo can see what steering was given to the agent when creating the design. The second change I want is I wanna always add, um, HTML anchors to each of the the, um, slide pages so that, uh, or the... or each of the slides within a page. our presentation. And always update the address in the URL bar or the the URL in the address bar so that it includes the the anchor link to the current, uh, slide. As we navigate throughout the presentation, whether it's by scrolling or by keyboard shortcut, and that way it's very easy for somebody to share a deep link directly to a given slide within the presentation. So those are the two changes I wanna make.</pre>
               <p><strong>Turn 2 — Regeneration directive:</strong></p>
               <pre class="prompt-original">yes, regenerate as a test</pre>
+              <p><strong>Turn 3 — Crockford rail + floating TOC:</strong></p>
+              <pre class="prompt-original">I want to modify the design-memo skill to use Crockford's Base32 symbols for the single-key shortcuts to scroll to a given slide. I want the shortcut key to be displayed in the lozenge or dot on the left so that it's easy to know what the shortcut is to jump to a given slide. I also want the slide summary to be shown for each of the slides without needing to mouseover, so that someone viewing from a keyboard can always see what the sequence of topics is - sort of a floating table of contents. The description of the current slide should continue being more prominent than the rest of the topics, smoothly animating in and out as I navigate between slides.</pre>
+              <p><strong>Turn 4 — Regeneration directive:</strong></p>
+              <pre class="prompt-original">regenerate the example design memo using these new guidelines as a test</pre>
             </div>
           </div>
         </div>
@@ -926,11 +990,41 @@
         var prefersReducedMotion = window.matchMedia &&
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+        // Crockford Base32: digits 0-9 then A-Z excluding I, L, O, U. Provides
+        // up to 32 unique single-key shortcuts that avoid visually ambiguous
+        // glyphs.
+        var crockfordAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+        function shortcutKeyFor(index) {
+          return index < crockfordAlphabet.length
+            ? crockfordAlphabet.charAt(index)
+            : "";
+        }
+
+        function indexForShortcut(rawKey) {
+          if (!rawKey || rawKey.length !== 1) return -1;
+          var key = rawKey.toUpperCase();
+          // Crockford aliases: I and L decode as 1, O decodes as 0.
+          if (key === "I" || key === "L") key = "1";
+          else if (key === "O") key = "0";
+          var idx = crockfordAlphabet.indexOf(key);
+          if (idx < 0 || idx >= sections.length) return -1;
+          return idx;
+        }
+
         function sectionTitle(section, index) {
           var label = section.querySelector(".eyebrow");
           var heading = section.querySelector("h1, h2");
           if (label && heading) return label.textContent + ": " + heading.textContent;
           if (heading) return heading.textContent;
+          return "Section " + String(index + 1);
+        }
+
+        function railLabel(section, index) {
+          var label = section.querySelector(".eyebrow");
+          if (label && label.textContent.trim()) return label.textContent.trim();
+          var heading = section.querySelector("h1, h2");
+          if (heading && heading.textContent.trim()) return heading.textContent.trim();
           return "Section " + String(index + 1);
         }
 
@@ -1033,10 +1127,24 @@
             dot.className = "story-dot";
             dot.type = "button";
             dot.setAttribute("aria-label", sectionTitle(sections[index], index));
-            if (index < 9) {
-              dot.setAttribute("aria-keyshortcuts", String(index + 1));
-            }
             dot.dataset.index = String(index);
+
+            var keyChar = shortcutKeyFor(index);
+            var keyEl = document.createElement("span");
+            keyEl.className = "story-dot__key";
+            keyEl.setAttribute("aria-hidden", "true");
+            keyEl.textContent = keyChar || String(index + 1);
+            if (keyChar) {
+              dot.setAttribute("aria-keyshortcuts", keyChar);
+            }
+
+            var labelEl = document.createElement("span");
+            labelEl.className = "story-dot__label";
+            labelEl.textContent = railLabel(sections[index], index);
+
+            dot.appendChild(keyEl);
+            dot.appendChild(labelEl);
+
             dot.addEventListener("click", function () {
               scrollToSection(Number(this.dataset.index));
             });
@@ -1112,13 +1220,13 @@
             return;
           }
 
-          if (/^[1-9]$/.test(event.key)) {
-            var sectionIndex = Number(event.key) - 1;
-            if (sectionIndex < sections.length) {
+          if (event.key && event.key.length === 1) {
+            var sectionIndex = indexForShortcut(event.key);
+            if (sectionIndex >= 0) {
               event.preventDefault();
               scrollToSection(sectionIndex);
+              return;
             }
-            return;
           }
 
           if (event.key === "ArrowRight" ||

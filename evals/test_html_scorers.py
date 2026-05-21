@@ -160,7 +160,7 @@ def test_missing_space_handler_fails_keyboard(good_html):
 
 
 def test_missing_number_handler_fails_keyboard(good_html):
-    bad = good_html.replace("/^[1-9]$/", "/^_$/")
+    bad = good_html.replace(hs.CROCKFORD_ALPHABET, "0123456789")
     assert not hs.keyboard_shortcuts(bad)
 
 
