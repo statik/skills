@@ -19,6 +19,7 @@ Install directly as a Claude Code plugin:
 
 ```bash
 /plugin marketplace add statik/skills
+/plugin install design-memo@statik-skills        # or
 /plugin install dns-troubleshooter@statik-skills
 ```
 
@@ -56,6 +57,7 @@ Skills can be added to Claude in several ways depending on your environment.
 
 ```bash
 /plugin marketplace add statik/skills
+/plugin install design-memo@statik-skills        # or
 /plugin install dns-troubleshooter@statik-skills
 ```
 
