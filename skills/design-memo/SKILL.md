@@ -2,7 +2,7 @@
 name: design-memo
 description: "Produce polished, self-contained HTML design memos with Tufte-inspired editorial layout and scrollytelling interaction. This is the default output format for any plan, design, architecture proposal, implementation approach, decision record, or review document. For simple plans, ask the user whether they prefer plain text; default to HTML for non-trivial plans."
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   keywords:
     - design
     - architecture
