@@ -218,7 +218,7 @@ def test_no_print_query_fails(good_html):
 
 def test_no_mobile_breakpoint_fails(good_html):
     bad = re.sub(
-        r"@media\s*\(\s*max-width[^{]*",
+        r"@media[^{]*max-width[^{]*",
         "@media (orientation: landscape) ",
         good_html,
     )
