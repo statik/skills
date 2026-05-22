@@ -23,27 +23,40 @@ Install directly as a Claude Code plugin:
 /plugin install dns-troubleshooter@statik-skills
 ```
 
+### npx skills (vercel-labs/skills)
+
+Install from this repo with the [agent skills CLI](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add statik/skills                          # interactive: pick skills and agents
+npx skills add statik/skills -s design-memo          # one skill
+npx skills add statik/skills -s dns-troubleshooter -a claude-code -y
+```
+
 ### Install Script
 
-Use the install script for manual installation:
+Use the install script for manual installation. Every platform flag accepts a skill name; omit it to install every skill in `skills/`:
 
 ```bash
 # Clone the repo
 git clone https://github.com/statik/skills.git
 cd skills
 
-# Install to a specific platform
-./install.sh --claude          # Claude Code
-./install.sh --codex           # Codex CLI
-./install.sh --opencode        # OpenCode
-./install.sh --desktop         # Claude Desktop
-./install.sh --copilot . .     # GitHub Copilot (current project)
-./install.sh --all             # All global locations
+# Install every skill to a specific platform
+./install.sh --claude                            # Claude Code
+./install.sh --codex                             # Codex CLI
+./install.sh --opencode                          # OpenCode
+./install.sh --desktop                           # Claude Desktop
+./install.sh --copilot --all-skills /path/to/proj   # GitHub Copilot in a project
+./install.sh --all                               # All global locations
 
-# Or use just commands
-just install-claude
-just install-codex
-just install-opencode
+# Or install just one skill
+./install.sh --claude design-memo
+./install.sh --copilot dns-troubleshooter /path/to/proj
+
+# Or use just recipes (skill defaults to "all")
+just install-claude                              # all skills
+just install-claude design-memo                  # one skill
 just install-all
 ```
 
@@ -63,63 +76,74 @@ Skills can be added to Claude in several ways depending on your environment.
 
 **Option 2: Manual install**
 
-Clone this repository and copy skills to your project's `.claude/skills/` directory:
+Pick which skill(s) you want — examples below use `$SKILL` so the command applies to either.
 
 ```bash
 # Clone the repo
 git clone https://github.com/statik/skills.git
-
-# Copy a skill to your project
-cp -r skills/skills/dns-troubleshooter /path/to/your/project/.claude/skills/
+cd skills
+SKILL=design-memo            # or dns-troubleshooter
 ```
 
-Or add skills globally to `~/.claude/skills/`:
+Copy to a project:
+
+```bash
+cp -r skills/$SKILL /path/to/your/project/.claude/skills/
+```
+
+Or add globally to `~/.claude/skills/`:
 
 ```bash
 mkdir -p ~/.claude/skills
-cp -r skills/skills/dns-troubleshooter ~/.claude/skills/
+cp -r skills/$SKILL ~/.claude/skills/
 ```
 
 ### Codex CLI
 
-Codex loads skills from `$CODEX_HOME/skills` (defaults to `~/.codex/skills`). Install the skill into that directory:
+Codex loads skills from `$CODEX_HOME/skills` (defaults to `~/.codex/skills`):
 
 ```bash
 # Codex requires OPENAI_API_KEY
 export OPENAI_API_KEY="your-key"
 
+SKILL=design-memo            # or dns-troubleshooter
 mkdir -p ~/.codex/skills
-cp -r skills/skills/dns-troubleshooter ~/.codex/skills/
+cp -r skills/$SKILL ~/.codex/skills/
 ```
 
 To run Codex with the skill available:
 
 ```bash
 codex exec "Check if the SPF record for example.com is valid."
+codex exec "Draft a design memo for the new auth service."
 ```
 
 ### OpenCode
 
-OpenCode natively supports skills in the same format. Copy skills to one of these locations:
+OpenCode natively supports skills in the same format. Pick a skill and copy it to one of these locations:
+
+```bash
+SKILL=design-memo            # or dns-troubleshooter
+```
 
 **Project-level (recommended):**
 ```bash
 # Native skills directory (OpenCode v1.0.190+)
-cp -r skills/skills/dns-troubleshooter /path/to/your/project/skill/
+cp -r skills/$SKILL /path/to/your/project/skill/
 
 # Or the .opencode directory
-cp -r skills/skills/dns-troubleshooter /path/to/your/project/.opencode/skills/
+cp -r skills/$SKILL /path/to/your/project/.opencode/skills/
 ```
 
 **Global installation:**
 ```bash
 # XDG config location (Linux/macOS)
 mkdir -p ~/.config/opencode/skills
-cp -r skills/skills/dns-troubleshooter ~/.config/opencode/skills/
+cp -r skills/$SKILL ~/.config/opencode/skills/
 
 # Alternative global location
 mkdir -p ~/.opencode/skills
-cp -r skills/skills/dns-troubleshooter ~/.opencode/skills/
+cp -r skills/$SKILL ~/.opencode/skills/
 ```
 
 ### VS Code with GitHub Copilot
@@ -131,6 +155,8 @@ GitHub Copilot supports Agent Skills as of December 2025. Skills can be installe
 your-project/
 ├── .github/
 │   └── skills/
+│       ├── design-memo/
+│       │   └── SKILL.md
 │       └── dns-troubleshooter/
 │           ├── SKILL.md
 │           └── references/
@@ -145,10 +171,8 @@ Copilot automatically discovers skills in `.claude/skills/`:
 your-project/
 ├── .claude/
 │   └── skills/
+│       ├── design-memo/
 │       └── dns-troubleshooter/
-│           ├── SKILL.md
-│           └── references/
-│               └── spf.md
 └── ... your code
 ```
 
@@ -156,24 +180,29 @@ your-project/
 
 ### Claude.app (Desktop)
 
-Skills can be added to Claude.app by placing them in your user skills directory:
+Skills can be added to Claude.app by placing them in your user skills directory. Pick which skill(s) you want:
+
+```bash
+SKILL=design-memo            # or dns-troubleshooter
+```
 
 **macOS:**
 ```bash
 mkdir -p ~/Library/Application\ Support/Claude/skills
-cp -r skills/dns-troubleshooter ~/Library/Application\ Support/Claude/skills/
+cp -r skills/$SKILL ~/Library/Application\ Support/Claude/skills/
 ```
 
 **Windows:**
 ```powershell
+$SKILL = "design-memo"       # or "dns-troubleshooter"
 mkdir -p "$env:APPDATA\Claude\skills"
-Copy-Item -Recurse skills\dns-troubleshooter "$env:APPDATA\Claude\skills\"
+Copy-Item -Recurse "skills\$SKILL" "$env:APPDATA\Claude\skills\"
 ```
 
 **Linux:**
 ```bash
 mkdir -p ~/.config/claude/skills
-cp -r skills/dns-troubleshooter ~/.config/claude/skills/
+cp -r skills/$SKILL ~/.config/claude/skills/
 ```
 
 ## Using Skills
@@ -186,7 +215,12 @@ Once installed, skills are automatically available to Claude. Simply ask Claude 
 - "Compare what my local DNS says vs the authoritative server for mysite.com"
 - "Are there any conflicting DNS records for api.example.com?"
 
-Claude will use the skill's knowledge and workflows to help diagnose and resolve issues.
+**Design Memo examples:**
+- "Write a design memo for the auth service migration."
+- "Turn this plan into a Tufte-style HTML memo I can share."
+- "Draft an architecture proposal for the new ingest pipeline as a design memo."
+
+Claude will use the skill's knowledge and workflows to help.
 
 ## Evaluation Results
 

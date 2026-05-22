@@ -59,20 +59,24 @@ clean:
 
 # Create a new release
 # Usage: just release 1.0.0
+# Tag drives the release; release.yml verifies every skill's metadata.version matches.
 release version:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Verify version matches SKILL.md metadata.version
-    SKILL_VERSION=$(grep -A1 '^metadata:' skills/dns-troubleshooter/SKILL.md | grep 'version:' | sed 's/.*version: //')
-    if [ "$SKILL_VERSION" != "{{ version }}" ]; then
-        echo "Error: Version mismatch!"
-        echo "  SKILL.md metadata.version: $SKILL_VERSION"
-        echo "  Requested version: {{ version }}"
+    # Verify every skill's SKILL.md metadata.version matches the requested tag
+    mismatch=0
+    for skill_dir in skills/*/; do
+        skill_name=$(basename "$skill_dir")
+        skill_version=$(grep -A1 '^metadata:' "$skill_dir/SKILL.md" | grep 'version:' | sed 's/.*version: //')
+        if [ "$skill_version" != "{{ version }}" ]; then
+            echo "Error: $skill_name version mismatch (SKILL.md: $skill_version, tag: {{ version }})"
+            mismatch=1
+        fi
+    done
+    if [ "$mismatch" = "1" ]; then
         echo ""
-        echo "Update skills/dns-troubleshooter/SKILL.md first:"
-        echo "  metadata:"
-        echo "    version: {{ version }}"
+        echo "Bump each skill's metadata.version to {{ version }} before tagging."
         exit 1
     fi
 
@@ -84,32 +88,32 @@ release version:
 
     # Create and push tag
     echo "Creating tag v{{ version }}..."
-    git tag -a "v{{ version }}" -m "Release dns-troubleshooter v{{ version }}"
+    git tag -a "v{{ version }}" -m "Release v{{ version }}"
     git push origin "v{{ version }}"
     echo ""
     echo "Tag v{{ version }} pushed. GitHub Actions will create the release."
     echo "Watch progress at: https://github.com/$(git remote get-url origin | sed 's/.*github.com[:/]//' | sed 's/.git$//')/actions"
 
-# Install skill to Claude Code
-install-claude skill="dns-troubleshooter":
-    ./install.sh --claude {{skill}}
+# Install one or all skills to Claude Code (skill="" or skill="all" → all skills)
+install-claude skill="all":
+    ./install.sh --claude {{ if skill == "all" { "--all-skills" } else { skill } }}
 
-# Install skill to Codex CLI
-install-codex skill="dns-troubleshooter":
-    ./install.sh --codex {{skill}}
+# Install one or all skills to Codex CLI
+install-codex skill="all":
+    ./install.sh --codex {{ if skill == "all" { "--all-skills" } else { skill } }}
 
-# Install skill to OpenCode
-install-opencode skill="dns-troubleshooter":
-    ./install.sh --opencode {{skill}}
+# Install one or all skills to OpenCode
+install-opencode skill="all":
+    ./install.sh --opencode {{ if skill == "all" { "--all-skills" } else { skill } }}
 
-# Install skill to Claude Desktop
-install-desktop skill="dns-troubleshooter":
-    ./install.sh --desktop {{skill}}
+# Install one or all skills to Claude Desktop
+install-desktop skill="all":
+    ./install.sh --desktop {{ if skill == "all" { "--all-skills" } else { skill } }}
 
-# Install skill to GitHub Copilot in a project
-install-copilot skill="dns-troubleshooter" project=".":
-    ./install.sh --copilot {{skill}} {{project}}
+# Install one or all skills to GitHub Copilot in a project
+install-copilot skill="all" project=".":
+    ./install.sh --copilot {{ if skill == "all" { "--all-skills" } else { skill } }} {{project}}
 
-# Install skill to all global locations
-install-all skill="dns-troubleshooter":
-    ./install.sh --all {{skill}}
+# Install one or all skills to every global location
+install-all skill="all":
+    ./install.sh --all {{ if skill == "all" { "--all-skills" } else { skill } }}
