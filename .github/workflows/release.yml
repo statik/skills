@@ -19,50 +19,71 @@ jobs:
         id: version
         run: |
           VERSION=${GITHUB_REF#refs/tags/v}
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Releasing version: $VERSION"
 
-      - name: Verify version in SKILL.md matches tag
+      - name: Verify each skill's SKILL.md metadata.version matches the tag
         run: |
-          # Extract version from metadata.version in YAML frontmatter
-          SKILL_VERSION=$(grep -A1 '^metadata:' skills/dns-troubleshooter/SKILL.md | grep 'version:' | sed 's/.*version: //')
           TAG_VERSION=${{ steps.version.outputs.version }}
-          if [ "$SKILL_VERSION" != "$TAG_VERSION" ]; then
-            echo "Error: Version mismatch!"
-            echo "  SKILL.md metadata.version: $SKILL_VERSION"
-            echo "  Git tag version: $TAG_VERSION"
-            echo "Please update skills/dns-troubleshooter/SKILL.md metadata.version to match the release tag."
+          mismatch=0
+          for skill_dir in skills/*/; do
+            skill_name=$(basename "$skill_dir")
+            skill_version=$(grep -A1 '^metadata:' "$skill_dir/SKILL.md" | grep 'version:' | sed 's/.*version: //')
+            if [ "$skill_version" != "$TAG_VERSION" ]; then
+              echo "::error::$skill_name SKILL.md metadata.version is '$skill_version', expected '$TAG_VERSION'"
+              mismatch=1
+            else
+              echo "  $skill_name: $skill_version ✓"
+            fi
+          done
+          if [ "$mismatch" = "1" ]; then
+            echo "Update each skill's metadata.version to match the tag before re-running."
             exit 1
           fi
-          echo "Version verified: $SKILL_VERSION"
 
-      - name: Create release zip
+      - name: Create per-skill release zips
         run: |
-          cd skills/dns-troubleshooter
-          zip -r ../../dns-troubleshooter-${{ steps.version.outputs.version }}.zip .
-          cd ../..
-          echo "Created dns-troubleshooter-${{ steps.version.outputs.version }}.zip"
-          unzip -l dns-troubleshooter-${{ steps.version.outputs.version }}.zip
+          VERSION=${{ steps.version.outputs.version }}
+          for skill_dir in skills/*/; do
+            skill_name=$(basename "$skill_dir")
+            zip_name="${skill_name}-${VERSION}.zip"
+            (cd "$skill_dir" && zip -r "$GITHUB_WORKSPACE/$zip_name" .)
+            echo "Created $zip_name"
+            unzip -l "$zip_name"
+          done
+
+      - name: Generate release notes
+        id: notes
+        run: |
+          VERSION=${{ steps.version.outputs.version }}
+          REPO="${{ github.repository }}"
+          {
+            echo "notes<<EOF"
+            echo "## v${VERSION}"
+            echo ""
+            echo "Per-skill release zips. Download the one you want and extract it into your skills directory."
+            echo ""
+            for skill_dir in skills/*/; do
+              skill_name=$(basename "$skill_dir")
+              zip_name="${skill_name}-${VERSION}.zip"
+              echo "### ${skill_name}"
+              echo ""
+              echo '```bash'
+              echo "curl -L https://github.com/${REPO}/releases/download/v${VERSION}/${zip_name} -o ${skill_name}.zip"
+              echo "unzip ${skill_name}.zip -d ~/.claude/skills/${skill_name}"
+              echo '```'
+              echo ""
+            done
+            echo "See the [README](https://github.com/${REPO}#readme) for other install paths."
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: dns-troubleshooter v${{ steps.version.outputs.version }}
-          body: |
-            ## dns-troubleshooter v${{ steps.version.outputs.version }}
-
-            Download `dns-troubleshooter-${{ steps.version.outputs.version }}.zip` and extract it to your skills directory.
-
-            ### Installation
-
-            ```bash
-            # Download and extract to your Claude Code skills directory
-            curl -L https://github.com/${{ github.repository }}/releases/download/v${{ steps.version.outputs.version }}/dns-troubleshooter-${{ steps.version.outputs.version }}.zip -o dns-troubleshooter.zip
-            unzip dns-troubleshooter.zip -d ~/.claude/skills/dns-troubleshooter
-            ```
-
-            See the [README](https://github.com/${{ github.repository }}#readme) for usage instructions.
+          name: v${{ steps.version.outputs.version }}
+          body: ${{ steps.notes.outputs.notes }}
           files: |
-            dns-troubleshooter-${{ steps.version.outputs.version }}.zip
+            *.zip
           draft: false
           prerelease: false

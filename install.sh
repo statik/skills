@@ -2,11 +2,10 @@
 set -euo pipefail
 
 # Skills installer - installs skills to various AI assistant platforms
-# Usage: ./install.sh [--claude|--opencode|--copilot|--all] [skill-name]
+# Usage: ./install.sh [--claude|--codex|--opencode|--copilot|--desktop|--all] [skill-name|--all-skills] [project-path]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SKILL_NAME="${2:-dns-troubleshooter}"
-SKILL_PATH="$SCRIPT_DIR/skills/$SKILL_NAME"
+SKILLS_ROOT="$SCRIPT_DIR/skills"
 
 # Colors for output
 RED='\033[0;31m'
@@ -16,101 +15,154 @@ NC='\033[0m' # No Color
 
 info() { echo -e "${GREEN}[INFO]${NC} $1"; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
-error() { echo -e "${RED}[ERROR]${NC} $1"; exit 1; }
+error() {
+    echo -e "${RED}[ERROR]${NC} $1"
+    exit 1
+}
 
-# Check skill exists
-[[ -d "$SKILL_PATH" ]] || error "Skill not found: $SKILL_PATH"
+list_all_skills() {
+    find "$SKILLS_ROOT" -mindepth 1 -maxdepth 1 -type d -exec basename {} \;
+}
+
+resolve_skill_path() {
+    local name="$1"
+    local path="$SKILLS_ROOT/$name"
+    [[ -d "$path" ]] || error "Skill not found: $path"
+    echo "$path"
+}
+
+install_to_dir() {
+    local skill_name="$1"
+    local dest_dir="$2"
+    local platform_label="$3"
+    local skill_path
+    skill_path="$(resolve_skill_path "$skill_name")"
+    info "Installing $skill_name to $platform_label: $dest_dir/$skill_name"
+    mkdir -p "$dest_dir"
+    cp -r "$skill_path" "$dest_dir/"
+}
 
 install_claude_code() {
-    local dest="${HOME}/.claude/skills/$SKILL_NAME"
-    info "Installing to Claude Code: $dest"
-    mkdir -p "$(dirname "$dest")"
-    cp -r "$SKILL_PATH" "$dest"
-    info "Installed to Claude Code successfully"
+    install_to_dir "$1" "$HOME/.claude/skills" "Claude Code"
 }
 
 install_opencode() {
-    local dest="${HOME}/.config/opencode/skills/$SKILL_NAME"
-    info "Installing to OpenCode: $dest"
-    mkdir -p "$(dirname "$dest")"
-    cp -r "$SKILL_PATH" "$dest"
-    info "Installed to OpenCode successfully"
+    install_to_dir "$1" "$HOME/.config/opencode/skills" "OpenCode"
 }
 
 install_codex() {
-    local dest="${CODEX_HOME:-${HOME}/.codex}/skills/$SKILL_NAME"
-    info "Installing to Codex CLI: $dest"
-    mkdir -p "$(dirname "$dest")"
-    cp -r "$SKILL_PATH" "$dest"
-    info "Installed to Codex CLI successfully"
+    install_to_dir "$1" "${CODEX_HOME:-$HOME/.codex}/skills" "Codex CLI"
 }
 
 install_copilot() {
-    local project_root="${3:-.}"
-    local dest="$project_root/.github/skills/$SKILL_NAME"
-    info "Installing to GitHub Copilot: $dest"
-    mkdir -p "$(dirname "$dest")"
-    cp -r "$SKILL_PATH" "$dest"
-    info "Installed to GitHub Copilot successfully"
+    local skill_name="$1"
+    local project_root="${2:-.}"
+    install_to_dir "$skill_name" "$project_root/.github/skills" "GitHub Copilot"
 }
 
 install_claude_desktop() {
-    local dest
+    local skill_name="$1"
+    local dest_dir
     case "$(uname -s)" in
-        Darwin) dest="${HOME}/Library/Application Support/Claude/skills/$SKILL_NAME" ;;
-        Linux)  dest="${HOME}/.config/claude/skills/$SKILL_NAME" ;;
-        MINGW*|MSYS*|CYGWIN*) dest="${APPDATA}/Claude/skills/$SKILL_NAME" ;;
-        *) error "Unsupported platform for Claude Desktop" ;;
+    Darwin) dest_dir="$HOME/Library/Application Support/Claude/skills" ;;
+    Linux) dest_dir="$HOME/.config/claude/skills" ;;
+    MINGW* | MSYS* | CYGWIN*) dest_dir="${APPDATA}/Claude/skills" ;;
+    *) error "Unsupported platform for Claude Desktop" ;;
     esac
-    info "Installing to Claude Desktop: $dest"
-    mkdir -p "$(dirname "$dest")"
-    cp -r "$SKILL_PATH" "$dest"
-    info "Installed to Claude Desktop successfully"
+    install_to_dir "$skill_name" "$dest_dir" "Claude Desktop"
 }
 
-install_all() {
-    info "Installing to all platforms..."
-    install_claude_code
-    install_codex
-    install_opencode
-    install_claude_desktop
-    warn "Copilot requires a project directory. Use --copilot with project path."
+# Iterate a platform installer over a list of skills (newline-separated)
+install_all_skills_for() {
+    local installer="$1"
+    shift
+    local skills="$1"
+    local skill
+    while IFS= read -r skill; do
+        [[ -n "$skill" ]] || continue
+        "$installer" "$skill"
+    done <<<"$skills"
+}
+
+resolve_skill_list() {
+    local arg="${1:-}"
+    if [[ -z "$arg" || "$arg" == "--all-skills" ]]; then
+        list_all_skills
+    else
+        echo "$arg"
+    fi
+}
+
+install_all_platforms() {
+    local skills="$1"
+    info "Installing to all global platforms..."
+    install_all_skills_for install_claude_code "$skills"
+    install_all_skills_for install_codex "$skills"
+    install_all_skills_for install_opencode "$skills"
+    install_all_skills_for install_claude_desktop "$skills"
+    warn "Copilot requires a project directory. Use --copilot [skill] <project-path>."
 }
 
 show_help() {
-    cat << EOF
+    cat <<EOF
 Skills Installer
 
-Usage: ./install.sh [option] [skill-name] [project-path]
+Usage: ./install.sh <platform> [skill-name|--all-skills] [project-path]
 
-Options:
-  --claude      Install to Claude Code (~/.claude/skills/)
-  --codex       Install to Codex CLI (~/.codex/skills/)
-  --opencode    Install to OpenCode (~/.config/opencode/skills/)
-  --copilot     Install to GitHub Copilot (.github/skills/ in project)
-  --desktop     Install to Claude Desktop (platform-specific)
-  --all         Install to all global locations
-  --help        Show this help message
+Platforms:
+  --claude       Install to Claude Code (~/.claude/skills/)
+  --codex        Install to Codex CLI (~/.codex/skills/)
+  --opencode     Install to OpenCode (~/.config/opencode/skills/)
+  --copilot      Install to GitHub Copilot (.github/skills/ in project)
+  --desktop      Install to Claude Desktop (platform-specific)
+  --all          Install to all global locations (Codex, Claude Code, OpenCode, Desktop)
+  --help         Show this help message
 
 Arguments:
-  skill-name    Name of skill directory (default: dns-troubleshooter)
-  project-path  Project path for Copilot install (default: current directory)
+  skill-name     Name of a skill in skills/ (e.g. design-memo, dns-troubleshooter).
+                 Omit or pass --all-skills to install every skill in skills/.
+  project-path   Project path for Copilot install (default: current directory).
+
+Available skills:
+$(list_all_skills | sed 's/^/  /')
 
 Examples:
-  ./install.sh --claude
-  ./install.sh --all dns-troubleshooter
-  ./install.sh --copilot dns-troubleshooter /path/to/project
+  ./install.sh --claude                          # install all skills to Claude Code
+  ./install.sh --claude design-memo              # install one skill to Claude Code
+  ./install.sh --all                             # install every skill to every global platform
+  ./install.sh --copilot dns-troubleshooter ./   # install one skill to Copilot in current project
+  ./install.sh --copilot --all-skills ./         # install every skill to Copilot in current project
 EOF
 }
 
 case "${1:-}" in
-    --claude)  install_claude_code ;;
-    --codex)   install_codex ;;
-    --opencode) install_opencode ;;
-    --copilot) install_copilot "$@" ;;
-    --desktop) install_claude_desktop ;;
-    --all)     install_all ;;
-    --help|-h) show_help ;;
-    "") show_help ;;
-    *) error "Unknown option: $1. Use --help for usage." ;;
+--claude)
+    install_all_skills_for install_claude_code "$(resolve_skill_list "${2:-}")"
+    ;;
+--codex)
+    install_all_skills_for install_codex "$(resolve_skill_list "${2:-}")"
+    ;;
+--opencode)
+    install_all_skills_for install_opencode "$(resolve_skill_list "${2:-}")"
+    ;;
+--copilot)
+    skills="$(resolve_skill_list "${2:-}")"
+    project="${3:-.}"
+    while IFS= read -r skill; do
+        [[ -n "$skill" ]] || continue
+        install_copilot "$skill" "$project"
+    done <<<"$skills"
+    ;;
+--desktop)
+    install_all_skills_for install_claude_desktop "$(resolve_skill_list "${2:-}")"
+    ;;
+--all)
+    install_all_platforms "$(resolve_skill_list "${2:-}")"
+    ;;
+--help | -h | "")
+    show_help
+    ;;
+*)
+    error "Unknown option: $1. Use --help for usage."
+    ;;
 esac
