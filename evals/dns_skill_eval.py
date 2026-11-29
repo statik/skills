@@ -50,7 +50,7 @@ from scorers import (
 )
 
 # Valid diagnosis values the model should output
-VALID_DIAGNOSES = {"valid", "invalid", "warning", "insecure", "incomplete"}
+VALID_DIAGNOSES = ("invalid", "insecure", "incomplete", "warning", "valid")
 
 
 @scorer(metrics=[accuracy(), stderr()])
@@ -70,22 +70,24 @@ def diagnosis_match():
 
         # Look for explicit diagnosis patterns
         patterns = [
-            r"diagnos(?:is|ed?\s+as)[:\s]+(\w+)",
-            r"status[:\s]+(\w+)",
-            r"conclusion[:\s]+(\w+)",
+            r"diagnos(?:is|ed?\s+as)[*_`:\s]+(\w+)",
+            r"status[*_`:\s]+(\w+)",
+            r"conclusion[*_`:\s]+(\w+)",
         ]
 
         found_diagnosis = None
         for pattern in patterns:
-            match = re.search(pattern, completion)
-            if match and match.group(1) in VALID_DIAGNOSES:
-                found_diagnosis = match.group(1)
+            for match in re.finditer(pattern, completion):
+                if match.group(1) in VALID_DIAGNOSES:
+                    found_diagnosis = match.group(1)
+                    break
+            if found_diagnosis:
                 break
 
         # Fallback: check if any diagnosis keyword appears prominently
         if not found_diagnosis:
             for diag in VALID_DIAGNOSES:
-                if diag in completion:
+                if re.search(rf"\b{diag}\b", completion):
                     found_diagnosis = diag
                     break
 
